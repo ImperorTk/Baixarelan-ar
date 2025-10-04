@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Persistente com Deletar</title>
+    <style>
+        .delete-btn {
+            color: white;
+            background-color: red;
+            border: none;
+            padding: 3px 7px;
+            margin-left: 10px;
+            cursor: pointer;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Enviar Arquivo</h2>
+    <form id="uploadForm">
+        <input type="file" id="upload" name="upload" required>
+        <button type="submit">Enviar</button>
+    </form>
+
+    <h3>Buscar Arquivo:</h3>
+    <input type="text" id="searchBox" placeholder="Digite o nome do arquivo">
+
+    <h3>Arquivos Enviados:</h3>
+    <ul id="linkList"></ul>
+
+    <script>
+        let db;
+        const form = document.getElementById("uploadForm");
+        const upload = document.getElementById("upload");
+        const linkList = document.getElementById("linkList");
+        const searchBox = document.getElementById("searchBox");
+
+        let arquivos = [];
+
+        const request = indexedDB.open("arquivosDB", 1);
+
+        request.onupgradeneeded = function(e) {
+            db = e.target.result;
+            if (!db.objectStoreNames.contains("arquivos")) {
+                db.createObjectStore("arquivos", { keyPath: "name" });
+            }
+        };
+
+        request.onsuccess = function(e) {
+            db = e.target.result;
+            carregarArquivos();
+        };
+
+        request.onerror = function(e) {
+            console.error("Erro ao abrir IndexedDB", e);
+        };
+
+        form.addEventListener("submit", function(e) {
+            e.preventDefault();
+
+            const file = upload.files[0];
+            if (!file) {
+                alert("Selecione um arquivo!");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const data = event.target.result;
+                const arquivo = { name: file.name, data };
+
+                const transaction = db.transaction(["arquivos"], "readwrite");
+                const store = transaction.objectStore("arquivos");
+                store.put(arquivo);
+
+                transaction.oncomplete = function() {
+                    arquivos.push(arquivo);
+                    atualizarLista();
+                };
+            };
+            reader.readAsDataURL(file);
+
+            upload.value = "";
+        });
+
+        searchBox.addEventListener("input", atualizarLista);
+
+        function carregarArquivos() {
+            const transaction = db.transaction(["arquivos"], "readonly");
+            const store = transaction.objectStore("arquivos");
+            const request = store.getAll();
+
+            request.onsuccess = function(e) {
+                arquivos = e.target.result;
+                atualizarLista();
+            };
+        }
+
+        function atualizarLista() {
+            const filtro = searchBox.value.toLowerCase();
+            linkList.innerHTML = "";
+
+            arquivos.forEach(arquivo => {
+                if (arquivo.name.toLowerCase().includes(filtro)) {
+                    const li = document.createElement("li");
+
+                    const a = document.createElement("a");
+                    a.href = arquivo.data;
+                    a.download = arquivo.name;
+                    a.textContent = `Baixar ${arquivo.name}`;
+
+                    const deleteBtn = document.createElement("button");
+                    deleteBtn.textContent = "Deletar";
+                    deleteBtn.className = "delete-btn";
+                    deleteBtn.onclick = () => deletarArquivo(arquivo.name);
+
+                    li.appendChild(a);
+                    li.appendChild(deleteBtn);
+                    linkList.appendChild(li);
+                }
+            });
+        }
+
+        function deletarArquivo(nomeArquivo) {
+            const transaction = db.transaction(["arquivos"], "readwrite");
+            const store = transaction.objectStore("arquivos");
+            store.delete(nomeArquivo);
+
+            transaction.oncomplete = function() {
+                arquivos = arquivos.filter(arq => arq.name !== nomeArquivo);
+                atualizarLista();
+            };
+        }
+    </script>
+
+</body>
+</html>
