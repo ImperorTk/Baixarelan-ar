@@ -1,139 +1,228 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Upload Persistente com Deletar</title>
-    <style>
-        .delete-btn {
-            color: white;
-            background-color: red;
-            border: none;
-            padding: 3px 7px;
-            margin-left: 10px;
-            cursor: pointer;
-            border-radius: 3px;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Under Chest Upload</title>
+  <style>
+    /* === Tema estilo Under Chest === */
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+    body {
+      background: linear-gradient(180deg, #1b0033 0%, #2a0047 100%);
+      color: #fff;
+      font-family: 'Press Start 2P', cursive;
+      text-align: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+
+    h2, h3 {
+      text-shadow: 0 0 10px #a020f0, 0 0 20px #4b0082;
+      color: #c88fff;
+    }
+
+    form, #searchBox, ul {
+      background-color: rgba(35, 0, 70, 0.85);
+      border: 3px solid #9b30ff;
+      border-radius: 10px;
+      padding: 15px;
+      margin: 20px auto;
+      max-width: 600px;
+      box-shadow: 0 0 20px #a020f0;
+    }
+
+    input[type="file"], input[type="text"] {
+      background: #2c004a;
+      border: 2px solid #a020f0;
+      border-radius: 5px;
+      color: #fff;
+      padding: 8px;
+      width: 80%;
+      font-family: 'Press Start 2P', cursive;
+      font-size: 10px;
+    }
+
+    button {
+      background-color: #5b00b5;
+      color: #fff;
+      border: 2px solid #9b30ff;
+      border-radius: 5px;
+      padding: 8px 15px;
+      cursor: pointer;
+      font-family: 'Press Start 2P', cursive;
+      font-size: 10px;
+      margin-top: 10px;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background-color: #7a00ff;
+      transform: scale(1.05);
+      box-shadow: 0 0 10px #a020f0;
+    }
+
+    .delete-btn {
+      background-color: #8b0000;
+      border: 2px solid #ff4040;
+      margin-left: 15px;
+    }
+
+    .delete-btn:hover {
+      background-color: #ff0000;
+      box-shadow: 0 0 10px #ff4040;
+    }
+
+    ul {
+      list-style: none;
+      padding: 10px;
+      text-align: left;
+    }
+
+    li {
+      background-color: rgba(60, 0, 100, 0.7);
+      margin: 8px 0;
+      padding: 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 2px solid #a020f0;
+    }
+
+    a {
+      color: #dcb0ff;
+      text-decoration: none;
+      transition: 0.2s;
+    }
+
+    a:hover {
+      color: #ffffff;
+      text-shadow: 0 0 8px #a020f0;
+    }
+
+    /* Efeito de partículas (brilho roxo no fundo) */
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, rgba(160,32,240,0.2) 2px, transparent 3px);
+      background-size: 30px 30px;
+      pointer-events: none;
+      opacity: 0.2;
+      animation: glow 6s linear infinite;
+    }
+
+    @keyframes glow {
+      0% { background-position: 0 0; }
+      100% { background-position: 60px 60px; }
+    }
+
+  </style>
 </head>
 <body>
 
-    <h2>Enviar Arquivo</h2>
-    <form id="uploadForm">
-        <input type="file" id="upload" name="upload" required>
-        <button type="submit">Enviar</button>
-    </form>
+  <h2>⚒️ Under Chest Upload ⚒️</h2>
+  <form id="uploadForm">
+    <input type="file" id="upload" name="upload" required>
+    <button type="submit">Enviar</button>
+  </form>
 
-    <h3>Buscar Arquivo:</h3>
-    <input type="text" id="searchBox" placeholder="Digite o nome do arquivo">
+  <h3>🔍 Buscar Arquivo</h3>
+  <input type="text" id="searchBox" placeholder="Digite o nome do arquivo">
 
-    <h3>Arquivos Enviados:</h3>
-    <ul id="linkList"></ul>
+  <h3>📁 Arquivos Enviados</h3>
+  <ul id="linkList"></ul>
 
-    <script>
-        let db;
-        const form = document.getElementById("uploadForm");
-        const upload = document.getElementById("upload");
-        const linkList = document.getElementById("linkList");
-        const searchBox = document.getElementById("searchBox");
+  <script>
+    let db;
+    const form = document.getElementById("uploadForm");
+    const upload = document.getElementById("upload");
+    const linkList = document.getElementById("linkList");
+    const searchBox = document.getElementById("searchBox");
+    let arquivos = [];
 
-        let arquivos = [];
+    const request = indexedDB.open("arquivosDB", 1);
 
-        const request = indexedDB.open("arquivosDB", 1);
+    request.onupgradeneeded = function(e) {
+      db = e.target.result;
+      if (!db.objectStoreNames.contains("arquivos")) {
+        db.createObjectStore("arquivos", { keyPath: "name" });
+      }
+    };
 
-        request.onupgradeneeded = function(e) {
-            db = e.target.result;
-            if (!db.objectStoreNames.contains("arquivos")) {
-                db.createObjectStore("arquivos", { keyPath: "name" });
-            }
+    request.onsuccess = function(e) {
+      db = e.target.result;
+      carregarArquivos();
+    };
+
+    form.addEventListener("submit", function(e) {
+      e.preventDefault();
+      const file = upload.files[0];
+      if (!file) return alert("Selecione um arquivo!");
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const arquivo = { name: file.name, data: event.target.result };
+        const transaction = db.transaction(["arquivos"], "readwrite");
+        const store = transaction.objectStore("arquivos");
+        store.put(arquivo);
+        transaction.oncomplete = function() {
+          arquivos.push(arquivo);
+          atualizarLista();
         };
+      };
+      reader.readAsDataURL(file);
+      upload.value = "";
+    });
 
-        request.onsuccess = function(e) {
-            db = e.target.result;
-            carregarArquivos();
-        };
+    searchBox.addEventListener("input", atualizarLista);
 
-        request.onerror = function(e) {
-            console.error("Erro ao abrir IndexedDB", e);
-        };
+    function carregarArquivos() {
+      const transaction = db.transaction(["arquivos"], "readonly");
+      const store = transaction.objectStore("arquivos");
+      const request = store.getAll();
+      request.onsuccess = function(e) {
+        arquivos = e.target.result;
+        atualizarLista();
+      };
+    }
 
-        form.addEventListener("submit", function(e) {
-            e.preventDefault();
-
-            const file = upload.files[0];
-            if (!file) {
-                alert("Selecione um arquivo!");
-                return;
-            }
-
-            const reader = new FileReader();
-            reader.onload = function(event) {
-                const data = event.target.result;
-                const arquivo = { name: file.name, data };
-
-                const transaction = db.transaction(["arquivos"], "readwrite");
-                const store = transaction.objectStore("arquivos");
-                store.put(arquivo);
-
-                transaction.oncomplete = function() {
-                    arquivos.push(arquivo);
-                    atualizarLista();
-                };
-            };
-            reader.readAsDataURL(file);
-
-            upload.value = "";
-        });
-
-        searchBox.addEventListener("input", atualizarLista);
-
-        function carregarArquivos() {
-            const transaction = db.transaction(["arquivos"], "readonly");
-            const store = transaction.objectStore("arquivos");
-            const request = store.getAll();
-
-            request.onsuccess = function(e) {
-                arquivos = e.target.result;
-                atualizarLista();
-            };
+    function atualizarLista() {
+      const filtro = searchBox.value.toLowerCase();
+      linkList.innerHTML = "";
+      arquivos.forEach(arquivo => {
+        if (arquivo.name.toLowerCase().includes(filtro)) {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.href = arquivo.data;
+          a.download = arquivo.name;
+          a.textContent = arquivo.name;
+          const deleteBtn = document.createElement("button");
+          deleteBtn.textContent = "Excluir";
+          deleteBtn.className = "delete-btn";
+          deleteBtn.onclick = () => deletarArquivo(arquivo.name);
+          li.appendChild(a);
+          li.appendChild(deleteBtn);
+          linkList.appendChild(li);
         }
+      });
+    }
 
-        function atualizarLista() {
-            const filtro = searchBox.value.toLowerCase();
-            linkList.innerHTML = "";
-
-            arquivos.forEach(arquivo => {
-                if (arquivo.name.toLowerCase().includes(filtro)) {
-                    const li = document.createElement("li");
-
-                    const a = document.createElement("a");
-                    a.href = arquivo.data;
-                    a.download = arquivo.name;
-                    a.textContent = `Baixar ${arquivo.name}`;
-
-                    const deleteBtn = document.createElement("button");
-                    deleteBtn.textContent = "Deletar";
-                    deleteBtn.className = "delete-btn";
-                    deleteBtn.onclick = () => deletarArquivo(arquivo.name);
-
-                    li.appendChild(a);
-                    li.appendChild(deleteBtn);
-                    linkList.appendChild(li);
-                }
-            });
-        }
-
-        function deletarArquivo(nomeArquivo) {
-            const transaction = db.transaction(["arquivos"], "readwrite");
-            const store = transaction.objectStore("arquivos");
-            store.delete(nomeArquivo);
-
-            transaction.oncomplete = function() {
-                arquivos = arquivos.filter(arq => arq.name !== nomeArquivo);
-                atualizarLista();
-            };
-        }
-    </script>
+    function deletarArquivo(nomeArquivo) {
+      const transaction = db.transaction(["arquivos"], "readwrite");
+      const store = transaction.objectStore("arquivos");
+      store.delete(nomeArquivo);
+      transaction.oncomplete = function() {
+        arquivos = arquivos.filter(arq => arq.name !== nomeArquivo);
+        atualizarLista();
+      };
+    }
+  </script>
 
 </body>
 </html>
